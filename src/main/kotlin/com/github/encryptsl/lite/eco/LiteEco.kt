@@ -6,7 +6,6 @@ import com.github.encryptsl.lite.eco.api.UpdateNotifier
 import com.github.encryptsl.lite.eco.api.UpdateProvider
 import com.github.encryptsl.lite.eco.api.economy.Currency
 import com.github.encryptsl.lite.eco.api.economy.LiteEcoEconomy
-import com.github.encryptsl.lite.eco.api.economy.account.InMemoryAccountStoreRepository
 import com.github.encryptsl.lite.eco.api.objects.ModernText
 import com.github.encryptsl.lite.eco.commands.CommandFeatureManager
 import com.github.encryptsl.lite.eco.common.AccountManager
@@ -103,7 +102,6 @@ class LiteEco : JavaPlugin() {
             commandFeatureManager.createCommandManager()
             registerListeners()
         }
-        InMemoryAccountStoreRepository.startAccountSyncEvictionWorker(this)
         val pluginRunningOnFolia = if (isFolia()) "<blue>[Folia]</blue>" else "<yellow>[PaperMC]</yellow>"
         logger.info(ModernText.miniModernText("Contribute to other updates <yellow>https://ko-fi.com/encryptsl"))
         logger.info(ModernText.miniModernText("<green>Plugin enabled on $pluginRunningOnFolia in time $timeTaken ms"))
@@ -114,15 +112,9 @@ class LiteEco : JavaPlugin() {
             schedulerHelper.cancelTasks()
             hookManager.unregisterHooks()
         } finally {
-            try {
-                if (baseConfig.plugin.cache) {
-                    api.account().syncAccounts()
-                }
-            } finally {
-                pluginScope.cancel()
-                databaseConnector.onDisable()
-                logger.info("Plugin is disabled")
-            }
+            pluginScope.cancel()
+            databaseConnector.onDisable()
+            logger.info("Plugin is disabled")
         }
     }
 

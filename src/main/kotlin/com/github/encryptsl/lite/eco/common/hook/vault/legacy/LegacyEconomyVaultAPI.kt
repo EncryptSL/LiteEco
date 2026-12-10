@@ -29,7 +29,7 @@ class LegacyEconomyVaultAPI(private val liteEco: LiteEco) : LegacyDeprecatedEcon
     override fun currencyNameSingular(): String? = null
 
     override fun hasAccount(player: OfflinePlayer): Boolean {
-        return liteEco.api.account().hasAccount(player.uniqueId)
+        return liteEco.api.accountRepository.getExistPlayerAccount(player.uniqueId, liteEco.currencyImpl.defaultCurrency())
     }
 
     override fun hasAccount(player: OfflinePlayer, worldName: String?): Boolean {
@@ -41,7 +41,7 @@ class LegacyEconomyVaultAPI(private val liteEco: LiteEco) : LegacyDeprecatedEcon
 
         return try {
             runBlocking {
-                liteEco.api.account().getBalance(player.uniqueId, liteEco.currencyImpl.defaultCurrency()).toDouble()
+                liteEco.api.getBalance(player.uniqueId, liteEco.currencyImpl.defaultCurrency()).toDouble()
             }
         } catch (e: Exception) {
             liteEco.debugger.debug(LegacyEconomyVaultAPI::class.java, "Error getting balance for ${player.name}: ${e.message}")
@@ -56,7 +56,7 @@ class LegacyEconomyVaultAPI(private val liteEco: LiteEco) : LegacyDeprecatedEcon
     override fun has(player: OfflinePlayer?, amount: Double): Boolean {
         if (player == null || amount < 0) return false
         val defaultCurrency = liteEco.currencyImpl.defaultCurrency()
-        return liteEco.api.account().has(player.uniqueId, defaultCurrency, amount.toBigDecimal())
+        return runBlocking { liteEco.api.has(player.uniqueId, defaultCurrency, amount.toBigDecimal()) }
     }
 
     override fun has(player: OfflinePlayer?, worldName: String?, amount: Double): Boolean {
@@ -74,13 +74,13 @@ class LegacyEconomyVaultAPI(private val liteEco: LiteEco) : LegacyDeprecatedEcon
 
         return try {
             runBlocking {
-                if (!liteEco.api.account().has(player.uniqueId, currency, amountBd)) {
-                    val currentBalance = liteEco.api.account().getBalance(player.uniqueId, currency).toDouble()
+                if (!liteEco.api.has(player.uniqueId, currency, amountBd)) {
+                    val currentBalance = liteEco.api.getBalance(player.uniqueId, currency).toDouble()
                     return@runBlocking EconomyResponse(0.0, currentBalance, EconomyResponse.ResponseType.FAILURE, "Insufficient funds")
                 }
 
-                liteEco.api.account().withdraw(player.uniqueId, currency, amountBd)
-                val newBalance = liteEco.api.account().getBalance(player.uniqueId, currency).toDouble()
+                liteEco.api.withdraw(player.uniqueId, currency, amountBd)
+                val newBalance = liteEco.api.getBalance(player.uniqueId, currency).toDouble()
 
                 EconomyResponse(amount, newBalance, EconomyResponse.ResponseType.SUCCESS, null)
             }
@@ -105,7 +105,7 @@ class LegacyEconomyVaultAPI(private val liteEco: LiteEco) : LegacyDeprecatedEcon
 
         return try {
             runBlocking {
-                val currentBalanceBd = liteEco.api.account().getBalance(player.uniqueId, currency)
+                val currentBalanceBd = liteEco.api.getBalance(player.uniqueId, currency)
 
                 if (liteEco.currencyImpl.getCheckBalanceLimit(currentBalanceBd, currency, amountBd)) {
                     return@runBlocking EconomyResponse(
@@ -116,8 +116,8 @@ class LegacyEconomyVaultAPI(private val liteEco: LiteEco) : LegacyDeprecatedEcon
                     )
                 }
 
-                liteEco.api.account().deposit(player.uniqueId, currency, amountBd)
-                val newBalance = liteEco.api.account().getBalance(player.uniqueId, currency).toDouble()
+                liteEco.api.deposit(player.uniqueId, currency, amountBd)
+                val newBalance = liteEco.api.getBalance(player.uniqueId, currency).toDouble()
 
                 EconomyResponse(amount, newBalance, EconomyResponse.ResponseType.SUCCESS, null)
             }

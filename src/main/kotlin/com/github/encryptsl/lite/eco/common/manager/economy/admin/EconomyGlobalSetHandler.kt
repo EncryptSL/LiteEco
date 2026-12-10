@@ -42,7 +42,7 @@ class EconomyGlobalSetHandler(
                 return@launch
             }
 
-            val account = liteEco.api.account()
+            val account = liteEco.api.accountRepository
             for (player in players) {
                 val user = account.getUserByUUID(player.uniqueId, currency) ?: continue
 

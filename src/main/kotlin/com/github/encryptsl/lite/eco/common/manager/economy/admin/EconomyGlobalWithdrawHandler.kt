@@ -23,7 +23,7 @@ class EconomyGlobalWithdrawHandler(
         players: MutableCollection<OfflinePlayer>
     ) {
         liteEco.pluginScope.launch(Dispatchers.IO) {
-            val account = liteEco.api.account()
+            val account = liteEco.api.accountRepository
 
             if (liteEco.api.getUUIDNameMap(currency).isEmpty()) {
                 liteEco.schedulerHelper.sendMessageSync(

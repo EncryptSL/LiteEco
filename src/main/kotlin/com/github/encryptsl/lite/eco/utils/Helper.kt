@@ -2,16 +2,13 @@
 package com.github.encryptsl.lite.eco.utils
 
 import com.github.encryptsl.lite.eco.LiteEco
-import com.github.encryptsl.lite.eco.api.economy.account.InMemoryAccountStoreRepository
 import com.github.encryptsl.lite.eco.api.objects.ModernText
 import com.github.encryptsl.lite.eco.common.database.entity.TransactionContextEntity
 import com.github.encryptsl.lite.eco.common.database.entity.UserEntity
-import com.github.encryptsl.lite.eco.common.database.models.AccountRepository
 import com.github.encryptsl.lite.eco.common.extensions.convertInstant
 import com.github.encryptsl.lite.eco.common.extensions.positionIndexed
 import com.github.encryptsl.lite.eco.common.manager.monolog.MonologFilter
 import com.github.encryptsl.lite.eco.common.manager.monolog.MonologPageResult
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -23,12 +20,9 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import net.milkbowl.vault.economy.Economy
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
-import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.incendo.cloud.paper.util.sender.Source
 import java.lang.Runnable
-import java.lang.System
-import java.lang.Thread
 import java.math.BigDecimal
 import java.util.*
 import kotlin.coroutines.cancellation.CancellationException
@@ -100,91 +94,6 @@ class Helper(private val liteEco: LiteEco) {
         ))
     }
 
-    internal fun inspectCache(sender: CommandSender, uuid: UUID) {
-        val account = InMemoryAccountStoreRepository.cache[uuid]
-
-        sender.sendMessage(ModernText.miniModernText("<dark_gray>--- <aqua>Inspecting cache for: <white>$uuid <dark_gray>---"))
-
-        if (account == null || account.balances.isEmpty()) {
-            sender.sendMessage(ModernText.miniModernText("<red>Cache is empty for this player."))
-            return
-        }
-
-        val statusColor = if (account.isSuccessfullyLoaded) "<green>VALID (Loaded)</green>" else "<red>INVALID (Not Loaded)</red>"
-        sender.sendMessage(ModernText.miniModernText("<gray>Data Integrity: $statusColor"))
-
-        account.balances.forEach { (currency, amount) ->
-            sender.sendMessage(ModernText.miniModernText("<gray>Currency: <yellow>$currency</yellow> | Amount: <green>$amount</green></gray>"))
-        }
-
-        val isOnline = Bukkit.getPlayer(uuid) != null
-        val playerStatus = if (isOnline) {
-            "<green>ONLINE <dark_gray>(Ignored by Janitor)</dark_gray></green>"
-        } else {
-            "<red>OFFLINE <dark_gray>(Will be processed by Janitor)</dark_gray></red>"
-        }
-
-        sender.sendMessage(ModernText.miniModernText("<gray>Player Status: $playerStatus"))
-    }
-
-    internal fun executeJanitorTest(player: Player) {
-        try {
-            val vault = Bukkit.getServicesManager().getRegistration(Economy::class.java)?.provider
-
-            // STEP 1: Enable failMode
-            AccountRepository.debugFailMode = true
-            player.sendMessage(ModernText.miniModernText("<dark_gray>[<cyan>LiteEco-Test</cyan>] <red>FailMode ACTIVATED.</dark_gray>"))
-
-            // STEP 2: Vault Transaction
-            vault?.depositPlayer(player, 500.0)
-            player.sendMessage(ModernText.miniModernText("<dark_gray>[<cyan>LiteEco-Test</cyan>] <gray>Vault: Deposited 500.0.</gray></dark_gray>"))
-
-            // STEP 3: Instructions
-            player.sendMessage(ModernText.miniModernText("<dark_gray>[<cyan>LiteEco-Test</cyan>] <yellow>Please disconnect from the server now.</yellow></dark_gray>"))
-            player.sendMessage(ModernText.miniModernText("<gray>You should see a sync error in the console, but data MUST remain in the cache.</gray>"))
-        } catch (e: Exception) {
-            liteEco.logger.error(e.message, e)
-        }
-    }
-
-    internal fun forceJanitorSync(sender: CommandSender) {
-        sender.sendMessage(ModernText.miniModernText("<gray>Forcing Janitor execution...</gray>"))
-
-        liteEco.pluginScope.launch(Dispatchers.IO) {
-            val offlineUUIDs = InMemoryAccountStoreRepository.cache.keys.filter { uuid ->
-                !InMemoryAccountStoreRepository.isPlayerOnline(uuid)
-            }
-
-            if (offlineUUIDs.isEmpty()) {
-                sender.sendMessage(ModernText.miniModernText("<yellow>Janitor: No data to synchronize (everyone is online or cache is empty).</yellow>"))
-                return@launch
-            }
-
-            var savedCount = 0
-
-            for (uuid in offlineUUIDs) {
-                val isSaved = InMemoryAccountStoreRepository.withLock(uuid) {
-                    if (!InMemoryAccountStoreRepository.isPlayerOnline(uuid)) {
-                        InMemoryAccountStoreRepository.sync(uuid, shouldUnload = true)
-                    } else false
-                }
-                if (isSaved) savedCount++
-            }
-
-            when {
-                savedCount == offlineUUIDs.size -> {
-                    sender.sendMessage(ModernText.miniModernText("<green>Janitor completed emergency synchronization for <yellow>$savedCount</yellow> accounts.</green>"))
-                }
-                savedCount > 0 -> {
-                    sender.sendMessage(ModernText.miniModernText("<yellow>Janitor partially synchronized <green>$savedCount</green>/<red>${offlineUUIDs.size}</red> accounts. Check logs for errors.</yellow>"))
-                }
-                else -> {
-                    sender.sendMessage(ModernText.miniModernText("<red>Janitor execution failed: 0/${offlineUUIDs.size} accounts were synchronized. (FailMode active or DB error).</red>"))
-                }
-            }
-        }
-    }
-
     internal fun executeStressTest(player: Player, amount: Double, iterations: Int) {
         try {
             val vault = Bukkit.getServicesManager().getRegistration(Economy::class.java)?.provider
@@ -219,7 +128,7 @@ class Helper(private val liteEco: LiteEco) {
     }
 
     fun executeStressShutdownTest(sender: Source, accountCount: Int) {
-        val startMsg = ModernText.miniModernText("<yellow>[LiteEco Debug] Preparing $accountCount test accounts in database and cache...</yellow>")
+        val startMsg = ModernText.miniModernText("<yellow>[LiteEco Debug] Preparing $accountCount test accounts directly in database...</yellow>")
         sender.source().sendMessage(startMsg)
         liteEco.logger.info(startMsg)
 
@@ -235,37 +144,31 @@ class Helper(private val liteEco: LiteEco) {
                         val testUsername = "TestPlayer_$index"
                         val randomAmount = BigDecimal(random.nextInt(1, 10_000))
 
-                        liteEco.accountRepository.createPlayerAccount(testUsername, testUuid, currency, BigDecimal.ZERO)
-                        if (liteEco.baseConfig.plugin.cache) {
-                            InMemoryAccountStoreRepository.cache(testUuid, testUsername, currency, randomAmount)
-                        }
+                        liteEco.accountRepository.createPlayerAccount(testUsername, testUuid, currency, randomAmount)
                         generatedAccounts[testUuid] = randomAmount
                     }
                     yield()
                 }
             }
 
-            val injectedMsg = ModernText.miniModernText("<yellow>[LiteEco Debug] Injected $accountCount accounts in ${preparationTime}ms. Executing syncAccounts()...</yellow>")
+            val injectedMsg = ModernText.miniModernText("<yellow>[LiteEco Debug] Injected $accountCount accounts in ${preparationTime}ms. Verifying database balances...</yellow>")
             sender.source().sendMessage(injectedMsg)
             liteEco.logger.info(injectedMsg)
 
-            val syncTime = measureTimeMillis {
-                InMemoryAccountStoreRepository.syncAccounts()
-            }
-
-            val remainingInCache = generatedAccounts.keys.count { InMemoryAccountStoreRepository.isAccountCached(it, currency) }
             var dbMismatches = 0
-            generatedAccounts.forEach { (uuid, expectedAmount) ->
-                val actualDbAmount = liteEco.accountRepository.getBalance(uuid, currency)
-                if (actualDbAmount.compareTo(expectedAmount) != 0) dbMismatches++
+            val verificationTime = measureTimeMillis {
+                generatedAccounts.forEach { (uuid, expectedAmount) ->
+                    val actualDbAmount = liteEco.accountRepository.getBalance(uuid, currency)
+                    if (actualDbAmount.compareTo(expectedAmount) != 0) dbMismatches++
+                }
             }
 
-            if (remainingInCache == 0 && dbMismatches == 0) {
-                val passMsg = ModernText.miniModernText("<green>[LiteEco Debug] PASSED: All $accountCount accounts flushed and cleared in ${syncTime}ms.</green>")
+            if (dbMismatches == 0) {
+                val passMsg = ModernText.miniModernText("<green>[LiteEco Debug] PASSED: Verified all $accountCount database accounts in ${verificationTime}ms (prep: ${preparationTime}ms).</green>")
                 sender.source().sendMessage(passMsg)
                 liteEco.logger.info(passMsg)
             } else {
-                val failMsg = ModernText.miniModernText("<red>[LiteEco Debug] FAILED: Remaining in cache: $remainingInCache | Mismatches: $dbMismatches / $accountCount!</red>")
+                val failMsg = ModernText.miniModernText("<red>[LiteEco Debug] FAILED: Mismatches: $dbMismatches / $accountCount!</red>")
                 sender.source().sendMessage(failMsg)
                 liteEco.logger.warn(failMsg)
             }
@@ -289,8 +192,8 @@ class Helper(private val liteEco: LiteEco) {
         liteEco.logger.info(startMsg)
 
         liteEco.pluginScope.launch {
-            val initialSourceBal = liteEco.api.account().getBalance(sourceUuid, currency)
-            val initialTargetBal = liteEco.api.account().getBalance(targetUuid, currency)
+            val initialSourceBal = liteEco.api.getBalance(sourceUuid, currency)
+            val initialTargetBal = liteEco.api.getBalance(targetUuid, currency)
             val results = Collections.synchronizedList(mutableListOf<Boolean>())
 
             val executionTime = measureTimeMillis {
@@ -298,7 +201,7 @@ class Helper(private val liteEco: LiteEco) {
                     (1..requestsCount).map {
                         async {
                             try {
-                                val success = liteEco.api.account().transfer(sourceUuid, targetUuid, currency, amount)
+                                val success = liteEco.api.transfer(sourceUuid, targetUuid, currency, amount)
                                 results.add(success)
                             } catch (e: Exception) {
                                 if (e !is CancellationException) {
@@ -313,8 +216,8 @@ class Helper(private val liteEco: LiteEco) {
 
             val successCount = results.count { it }
             val failCount = results.count { !it }
-            val finalSourceBal = liteEco.api.account().getBalance(sourceUuid, currency)
-            val finalTargetBal = liteEco.api.account().getBalance(targetUuid, currency)
+            val finalSourceBal = liteEco.api.getBalance(sourceUuid, currency)
+            val finalTargetBal = liteEco.api.getBalance(targetUuid, currency)
 
             val expectedTransferredTotal = amount.multiply(BigDecimal.valueOf(successCount.toLong()))
             val actualSourceDeduction = initialSourceBal.subtract(finalSourceBal)

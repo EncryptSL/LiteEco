@@ -1,9 +1,8 @@
 package com.github.encryptsl.lite.eco.api.economy
 
 import com.github.encryptsl.lite.eco.LiteEco
-import com.github.encryptsl.lite.eco.api.economy.account.EconomyService
-import com.github.encryptsl.lite.eco.api.economy.account.InMemoryAccountStoreRepository
 import com.github.encryptsl.lite.eco.api.interfaces.LiteEconomyAPI
+import com.github.encryptsl.lite.eco.common.database.entity.UserEntity
 import com.github.encryptsl.lite.eco.common.database.models.AccountRepository
 import com.github.encryptsl.lite.eco.common.extensions.io
 import com.github.encryptsl.lite.eco.common.migrator.entity.PlayerBalances
@@ -12,13 +11,35 @@ import java.util.*
 
 class LiteEcoEconomy : LiteEconomyAPI {
 
-    private val economyService: EconomyService = EconomyService()
-    private val accountRepository: AccountRepository by lazy { AccountRepository() }
-
-    override fun account(): EconomyService = economyService
+    val accountRepository: AccountRepository by lazy { AccountRepository() }
 
     override fun batchInsert(importData: List<Triple<UUID, String, BigDecimal>>, currency: String) {
         accountRepository.batchInsert(importData, currency)
+    }
+
+    override fun transfer(
+        sender: UUID,
+        receiver: UUID,
+        currency: String,
+        amount: BigDecimal
+    ): Boolean {
+        if (amount <= BigDecimal.ZERO || sender == receiver) return false
+
+        val senderBalance = accountRepository.getBalance(sender, currency)
+        if (senderBalance < amount) return false
+
+        accountRepository.withdraw(sender, currency, amount)
+
+        return try {
+            accountRepository.deposit(receiver, currency, amount)
+            true
+        } catch (_: Exception) {
+            try {
+                accountRepository.deposit(sender, currency, amount)
+            } catch (_: Exception) {
+            }
+            false
+        }
     }
 
     override fun getTopBalance(currency: String): Map<String, BigDecimal> {
@@ -30,12 +51,7 @@ class LiteEcoEconomy : LiteEconomyAPI {
         val combinedList = blackList.toSet().plus(setOf("NULL", "CONSOLE", "SERVER"))
 
         return accountRepository.getTopBalance(currency)
-            .mapValues { e ->
-                if (InMemoryAccountStoreRepository.isAccountCached(e.value.uuid, currency))
-                    InMemoryAccountStoreRepository.getBalance(e.value.uuid, currency)
-                else
-                    e.value.money
-            }
+            .mapValues { e -> e.value.money }
             .filterKeys { name ->
                 combinedList.none { it.equals(name, ignoreCase = true) }
             }
@@ -53,47 +69,52 @@ class LiteEcoEconomy : LiteEconomyAPI {
         username: String,
         currency: String,
         value: BigDecimal,
-        ignoreUpdate: Boolean
     ): Boolean {
-        return InMemoryAccountStoreRepository.withLock(uuid) {
-            val user = economyService.getUserByUUID(uuid, currency)
-            val userExists = user != null
-
-            io {
-                if (userExists) {
-                    if (!ignoreUpdate) {
-                        accountRepository.updatePlayerName(uuid, username, currency)
-                    }
-                } else {
-                    accountRepository.createPlayerAccount(username, uuid, currency, value)
-                }
+        val user = accountRepository.getUserByUUID(uuid, currency)
+        return if (user != null) {
+            if (user.userName != username) {
+                accountRepository.updatePlayerName(uuid, username, currency)
             }
-
-            !userExists
+            false
+        } else {
+            accountRepository.createPlayerAccount(username, uuid, currency, value)
+            true
         }
     }
 
-    override suspend fun createOrUpdateAndCache(
-        uuid: UUID,
-        username: String,
-        currency: String,
-        start: BigDecimal,
-        isCacheEnabled: Boolean,
-    ) {
-        InMemoryAccountStoreRepository.withLock(uuid) {
-            val user = economyService.getUserByUUID(uuid, currency)
-            val balanceToCache = user?.money ?: start
+    override suspend fun delete(uuid: UUID, currency: String): Boolean {
+        val exist = accountRepository.getExistPlayerAccount(uuid, currency)
 
-            if (user == null) {
-                accountRepository.createPlayerAccount(username, uuid, currency, start)
-            } else {
-                accountRepository.updatePlayerName(uuid, username, currency)
-            }
-
-            if (isCacheEnabled) {
-                InMemoryAccountStoreRepository.cache(uuid, username, currency, balanceToCache)
-            }
+        return if (exist) {
+            accountRepository.deletePlayerAccount(uuid, currency)
+            true
+        } else {
+            false
         }
+    }
+
+    override suspend fun getUserByUUID(uuid: UUID, currency: String): UserEntity? {
+        return accountRepository.getUserByUUID(uuid, currency)
+    }
+
+    override suspend fun withdraw(uuid: UUID, currency: String, amount: BigDecimal) {
+        return accountRepository.withdraw(uuid, currency, amount)
+    }
+
+    override suspend fun deposit(uuid: UUID, currency: String, amount: BigDecimal) {
+        accountRepository.deposit(uuid, currency, amount)
+    }
+
+    override suspend fun set(uuid: UUID, currency: String, amount: BigDecimal) {
+        accountRepository.set(uuid, currency, amount)
+    }
+
+    override suspend fun getBalance(uuid: UUID, currency: String): BigDecimal {
+        return accountRepository.getBalance(uuid, currency)
+    }
+
+    override suspend fun has(uuid: UUID, currency: String, amount: BigDecimal): Boolean {
+        return accountRepository.getBalance(uuid, currency) >= amount
     }
 
     override suspend fun purgeAccounts(currency: String): Int = io {
@@ -116,13 +137,6 @@ class LiteEcoEconomy : LiteEconomyAPI {
         val cleanCurrency = currency.lowercase()
         val dbBalances = accountRepository.getBalancesForCurrency(cleanCurrency)
 
-        return dbBalances.map { player ->
-            if (InMemoryAccountStoreRepository.isAccountCached(player.uuid, cleanCurrency)) {
-                val cachedBalance = InMemoryAccountStoreRepository.getBalance(player.uuid, cleanCurrency)
-                player.copy(money = cachedBalance)
-            } else {
-                player
-            }
-        }
+        return dbBalances.map { it }
     }
 }

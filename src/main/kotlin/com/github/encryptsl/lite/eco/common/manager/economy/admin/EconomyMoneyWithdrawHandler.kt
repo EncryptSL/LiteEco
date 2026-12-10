@@ -24,8 +24,7 @@ class EconomyMoneyWithdrawHandler(
     ) {
         liteEco.pluginScope.launch(Dispatchers.IO) {
             val targetName = target.name ?: "Unknown"
-            val account = liteEco.api.account()
-            val user = account.getUserByUUID(target.uniqueId, currency)
+            val user = liteEco.api.getUserByUUID(target.uniqueId, currency)
 
             if (user == null) {
                 liteEco.schedulerHelper.sendMessageSync(
@@ -35,7 +34,7 @@ class EconomyMoneyWithdrawHandler(
                 return@launch
             }
 
-            if (!account.has(target.uniqueId, currency, money)) {
+            if (!liteEco.api.has(target.uniqueId, currency, money)) {
                 liteEco.schedulerHelper.sendMessageSync(
                     sender,
                     liteEco.locale.translation("messages.error.insufficient_funds")
@@ -49,7 +48,7 @@ class EconomyMoneyWithdrawHandler(
             liteEco.loggerModel.logging(
                 TransactionContextEntity(TypeLogger.WITHDRAW, sender.name, user.userName, currency, user.money, newBalance)
             )
-            account.withdraw(target.uniqueId, currency, money)
+            liteEco.api.withdraw(target.uniqueId, currency, money)
 
             val formattedMoney = liteEco.currencyImpl.fullFormatting(money, currency)
             val currencyName = liteEco.currencyImpl.currencyModularNameConvert(currency, money)

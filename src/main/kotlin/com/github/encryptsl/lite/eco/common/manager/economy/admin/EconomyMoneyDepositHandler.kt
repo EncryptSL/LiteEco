@@ -35,8 +35,7 @@ class EconomyMoneyDepositHandler(
 
         liteEco.pluginScope.launch(Dispatchers.IO) {
             val targetName = target.name ?: "Unknown"
-            val account = liteEco.api.account()
-            val user = account.getUserByUUID(target.uniqueId, currency)
+            val user = liteEco.api.getUserByUUID(target.uniqueId, currency)
 
             if (user == null) {
                 liteEco.schedulerHelper.sendMessageSync(
@@ -60,7 +59,7 @@ class EconomyMoneyDepositHandler(
             liteEco.loggerModel.logging(
                 TransactionContextEntity(TypeLogger.DEPOSIT, sender.name, user.userName, currency, user.money, newBalance)
             )
-            account.deposit(target.uniqueId, currency, money)
+            liteEco.api.deposit(target.uniqueId, currency, money)
 
             val formattedMoney = liteEco.currencyImpl.fullFormatting(money, currency)
             val currencyName = liteEco.currencyImpl.currencyModularNameConvert(currency, money)

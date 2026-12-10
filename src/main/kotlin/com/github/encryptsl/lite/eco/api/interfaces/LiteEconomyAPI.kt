@@ -1,5 +1,6 @@
 package com.github.encryptsl.lite.eco.api.interfaces
 
+import com.github.encryptsl.lite.eco.common.database.entity.UserEntity
 import com.github.encryptsl.lite.eco.common.migrator.entity.PlayerBalances
 import java.math.BigDecimal
 import java.util.*
@@ -19,7 +20,6 @@ interface LiteEconomyAPI {
      * @param username the player's username
      * @param currency currency of the account
      * @param value initial balance value
-     * @param ignoreUpdate if true, the player name will not be updated if the account exists
      * @return true if a new account was created, false if the account already existed
      */
     suspend fun createOrUpdateAccount(
@@ -27,24 +27,71 @@ interface LiteEconomyAPI {
         username: String,
         currency: String = "dollars",
         value: BigDecimal,
-        ignoreUpdate: Boolean = true
     ): Boolean
 
+
     /**
-     * Creates or updates a player account and caches it.
-     *
-     * @param uuid UUID of the player
-     * @param username the player's username
+     * Delete account
+     * @param uuid UUID of player
      * @param currency currency of the account
-     * @param start initial balance value
+     * @return true if account can be deleted
      */
-    suspend fun createOrUpdateAndCache(
-        uuid: UUID,
-        username: String,
-        currency: String = "dollars",
-        start: BigDecimal,
-        isCacheEnabled: Boolean = true,
-    )
+    suspend fun delete(uuid: UUID, currency: String): Boolean
+
+    /**
+     * Retrieves the account entity associated with the given [uuid].
+     *
+     * @param uuid Unique identifier of the account owner.
+     * @param currency currency of the account
+     * @return The matching [UserEntity] if found, or `null` if no account exists for [uuid].
+     */
+    suspend fun getUserByUUID(uuid: UUID, currency: String): UserEntity?
+
+    /**
+     * Withdraws a specified [amount] in the given [currency] from the account identified by [uuid].
+     *
+     * @param uuid Unique identifier of the account owner.
+     * @param currency Currency identifier or code to withdraw from.
+     * @param amount Amount to withdraw; should be a positive value.
+     */
+    suspend fun withdraw(uuid: UUID, currency: String, amount: BigDecimal)
+
+    /**
+     * Deposits a specified [amount] in the given [currency] into the account identified by [uuid].
+     *
+     * @param uuid Unique identifier of the account owner.
+     * @param currency Currency identifier or code to deposit into.
+     * @param amount Amount to deposit; should be a positive value.
+     */
+    suspend fun deposit(uuid: UUID, currency: String, amount: BigDecimal)
+
+    /**
+     * Sets the account balance of [uuid] in the given [currency] directly to the specified [amount].
+     *
+     * @param uuid Unique identifier of the account owner.
+     * @param currency Currency identifier or code to update.
+     * @param amount Target balance value to assign to the account.
+     */
+    suspend fun set(uuid: UUID, currency: String, amount: BigDecimal)
+
+    /**
+     * Retrieves the current balance for [uuid] in the given [currency].
+     *
+     * @param uuid Unique identifier of the account owner.
+     * @param currency Currency identifier or code to query.
+     * @return Current account balance for the specified [currency].
+     */
+    suspend fun getBalance(uuid: UUID, currency: String): BigDecimal
+
+    /**
+     * Checks whether the account for [uuid] in the given [currency] has at least [amount].
+     *
+     * @param uuid Unique identifier of the account owner.
+     * @param currency Currency identifier or code to check.
+     * @param amount Minimum balance required to return `true`.
+     * @return `true` if the account balance is greater than or equal to [amount], `false` otherwise.
+     */
+    suspend fun has(uuid: UUID, currency: String, amount: BigDecimal): Boolean
 
     /**
      * Deletes **all** player accounts for the specified currency.
@@ -104,6 +151,18 @@ interface LiteEconomyAPI {
      */
     fun batchInsert(importData: List<Triple<UUID, String, BigDecimal>>, currency: String = "dollars")
 
+
+    /**
+     * Transfers [amount] from [sender] to [receiver] in the given [currency].
+     *
+     * @param sender Unique identifier of the account sending funds.
+     * @param receiver Unique identifier of the account receiving funds.
+     * @param currency Currency identifier or code used for the transfer.
+     * @param amount Positive amount to transfer.
+     * @return `true` if the transfer succeeded, `false` otherwise.
+     */
+    fun transfer(sender: UUID, receiver: UUID, currency: String, amount: BigDecimal): Boolean
+
     /**
      * Returns the top balances in the given currency.
      *
@@ -119,6 +178,4 @@ interface LiteEconomyAPI {
      * @return mutable map of UUID -> player name
      */
     fun getUUIDNameMap(currency: String = "dollars"): MutableMap<UUID, String>
-
-    fun account(): AccountService
 }

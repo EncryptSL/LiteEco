@@ -57,12 +57,12 @@ class AsyncEconomyVaultUnlockedAPI(
     }
 
     override fun getAccountName(accountID: UUID): CompletableFuture<Optional<String>> = liteEco.pluginScope.future {
-        val user = liteEco.api.account().getUserByUUID(accountID, liteEco.currencyImpl.defaultCurrency())
+        val user = liteEco.api.getUserByUUID(accountID, liteEco.currencyImpl.defaultCurrency())
         Optional.ofNullable(user?.userName)
     }
 
     override fun hasAccount(accountID: UUID): CompletableFuture<Boolean> = liteEco.pluginScope.future {
-        val user = liteEco.api.account().getUserByUUID(accountID, liteEco.currencyImpl.defaultCurrency())
+        val user = liteEco.api.getUserByUUID(accountID, liteEco.currencyImpl.defaultCurrency())
         user != null
     }
 
@@ -80,7 +80,7 @@ class AsyncEconomyVaultUnlockedAPI(
 
     override fun accountSupportsCurrency(pluginName: String, accountID: UUID, currency: String): CompletableFuture<Boolean> = liteEco.pluginScope.future {
         try {
-            liteEco.api.account().getUserByUUID(accountID, currency) != null
+            liteEco.api.getUserByUUID(accountID, currency) != null
         } catch (_: Exception) {
             ensureActive()
             false
@@ -92,7 +92,7 @@ class AsyncEconomyVaultUnlockedAPI(
     }
 
     override fun balance(pluginName: String, accountID: UUID): CompletableFuture<BigDecimal> = liteEco.pluginScope.future {
-        liteEco.api.account().getBalance(accountID, liteEco.currencyImpl.defaultCurrency())
+        liteEco.api.getBalance(accountID, liteEco.currencyImpl.defaultCurrency())
     }
 
     override fun balance(pluginName: String, accountID: UUID, world: String): CompletableFuture<BigDecimal> {
@@ -100,11 +100,11 @@ class AsyncEconomyVaultUnlockedAPI(
     }
 
     override fun balance(pluginName: String, accountID: UUID, world: String, currency: String): CompletableFuture<BigDecimal> = liteEco.pluginScope.future {
-        liteEco.api.account().getBalance(accountID, currency)
+        liteEco.api.getBalance(accountID, currency)
     }
 
     override fun has(pluginName: String, accountID: UUID, amount: BigDecimal): CompletableFuture<Boolean> = liteEco.pluginScope.future {
-        liteEco.api.account().has(accountID, liteEco.currencyImpl.defaultCurrency(), amount)
+        liteEco.api.has(accountID, liteEco.currencyImpl.defaultCurrency(), amount)
     }
 
     override fun has(pluginName: String, accountID: UUID, world: String, amount: BigDecimal): CompletableFuture<Boolean> {
@@ -112,7 +112,7 @@ class AsyncEconomyVaultUnlockedAPI(
     }
 
     override fun has(pluginName: String, accountID: UUID, world: String, currency: String, amount: BigDecimal): CompletableFuture<Boolean> = liteEco.pluginScope.future {
-        liteEco.api.account().has(accountID, currency, amount)
+        liteEco.api.has(accountID, currency, amount)
     }
 
     override fun set(pluginName: String, accountID: UUID, amount: BigDecimal): CompletableFuture<EconomyResponse> {
@@ -126,19 +126,19 @@ class AsyncEconomyVaultUnlockedAPI(
     override fun set(pluginName: String, accountID: UUID, world: String, currency: String, amount: BigDecimal): CompletableFuture<EconomyResponse> = liteEco.pluginScope.future {
         liteEco.debugger.debug(AsyncEconomyVaultUnlockedAPI::class.java, "$pluginName try async set $accountID amount $amount ($currency)")
 
-        val balanceBefore = liteEco.api.account().getBalance(accountID, currency)
+        val balanceBefore = liteEco.api.getBalance(accountID, currency)
         if (amount.isApproachingZero()) {
             return@future EconomyResponse(amount, balanceBefore, EconomyResponse.ResponseType.FAILURE, AMOUNT_APPROACHING_ZERO)
         }
 
         try {
-            val user = liteEco.api.account().getUserByUUID(accountID, currency)
+            val user = liteEco.api.getUserByUUID(accountID, currency)
             if (user != null) {
                 if (liteEco.currencyImpl.getCheckBalanceLimit(amount, currency)) {
                     return@future EconomyResponse(amount, balanceBefore, EconomyResponse.ResponseType.FAILURE, FAIL_REACHED_BALANCE_LIMIT)
                 }
 
-                liteEco.api.account().set(accountID, currency, amount)
+                liteEco.api.set(accountID, currency, amount)
                 liteEco.loggerModel.logging(
                     TransactionContextEntity(
                         TypeLogger.SET,
@@ -173,11 +173,11 @@ class AsyncEconomyVaultUnlockedAPI(
     }
 
     override fun canWithdraw(pluginName: String, accountID: UUID, world: String, currency: String, amount: BigDecimal): CompletableFuture<EconomyResponse> = liteEco.pluginScope.future {
-        val currentBalance = liteEco.api.account().getBalance(accountID, currency)
+        val currentBalance = liteEco.api.getBalance(accountID, currency)
         if (amount.isApproachingZero()) {
             return@future EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.FAILURE, AMOUNT_APPROACHING_ZERO)
         }
-        if (liteEco.api.account().has(accountID, currency, amount)) {
+        if (liteEco.api.has(accountID, currency, amount)) {
             EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.SUCCESS, "Can withdraw.")
         } else {
             EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.FAILURE, "Insufficient funds.")
@@ -195,17 +195,17 @@ class AsyncEconomyVaultUnlockedAPI(
     override fun withdraw(pluginName: String, accountID: UUID, world: String, currency: String, amount: BigDecimal): CompletableFuture<EconomyResponse> = liteEco.pluginScope.future {
         liteEco.debugger.debug(AsyncEconomyVaultUnlockedAPI::class.java, "$pluginName try async withdraw from $accountID amount $amount ($currency)")
 
-        val currentBalance = liteEco.api.account().getBalance(accountID, currency)
+        val currentBalance = liteEco.api.getBalance(accountID, currency)
         if (amount.isApproachingZero()) {
             return@future EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.FAILURE, AMOUNT_APPROACHING_ZERO)
         }
 
         try {
-            if (liteEco.api.account().has(accountID, currency, amount)) {
-                val user = liteEco.api.account().getUserByUUID(accountID, currency)
+            if (liteEco.api.has(accountID, currency, amount)) {
+                val user = liteEco.api.getUserByUUID(accountID, currency)
                 val username = user?.userName ?: Bukkit.getOfflinePlayer(accountID).name ?: "Unknown"
 
-                liteEco.api.account().withdraw(accountID, currency, amount)
+                liteEco.api.withdraw(accountID, currency, amount)
 
                 val balanceAfter = currentBalance.subtract(amount)
                 liteEco.loggerModel.logging(TransactionContextEntity(TypeLogger.WITHDRAW, pluginName, username, currency, currentBalance, balanceAfter))
@@ -233,7 +233,7 @@ class AsyncEconomyVaultUnlockedAPI(
     }
 
     override fun canDeposit(pluginName: String, accountID: UUID, world: String, currency: String, amount: BigDecimal): CompletableFuture<EconomyResponse> = liteEco.pluginScope.future {
-        val currentBalance = liteEco.api.account().getBalance(accountID, currency)
+        val currentBalance = liteEco.api.getBalance(accountID, currency)
         if (amount.isApproachingZero()) {
             return@future EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.FAILURE, AMOUNT_APPROACHING_ZERO)
         }
@@ -255,19 +255,19 @@ class AsyncEconomyVaultUnlockedAPI(
     override fun deposit(pluginName: String, accountID: UUID, world: String, currency: String, amount: BigDecimal): CompletableFuture<EconomyResponse> = liteEco.pluginScope.future {
         liteEco.debugger.debug(AsyncEconomyVaultUnlockedAPI::class.java, "$pluginName try async deposit to $accountID amount $amount ($currency)")
 
-        val currentBalance = liteEco.api.account().getBalance(accountID, currency)
+        val currentBalance = liteEco.api.getBalance(accountID, currency)
         if (amount.isApproachingZero()) {
             return@future EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.FAILURE, AMOUNT_APPROACHING_ZERO)
         }
 
         try {
-            val user = liteEco.api.account().getUserByUUID(accountID, currency)
+            val user = liteEco.api.getUserByUUID(accountID, currency)
             if (user != null) {
                 if (liteEco.currencyImpl.getCheckBalanceLimit(currentBalance, currency, amount)) {
                     return@future EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.FAILURE, FAIL_REACHED_BALANCE_LIMIT)
                 }
 
-                liteEco.api.account().deposit(accountID, currency, amount)
+                liteEco.api.deposit(accountID, currency, amount)
 
                 val balanceAfter = currentBalance.add(amount)
                 liteEco.loggerModel.logging(TransactionContextEntity(TypeLogger.DEPOSIT, pluginName, user.userName, currency, currentBalance, balanceAfter))
@@ -300,7 +300,7 @@ class AsyncEconomyVaultUnlockedAPI(
         }
 
         try {
-            if (liteEco.api.account().getUserByUUID(to, currency) == null) {
+            if (liteEco.api.getUserByUUID(to, currency) == null) {
                 return@future MultiEconomyResponse(amount, EconomyResponse.ResponseType.FAILURE, FAIL_TRANSFER_TARGET_NOT_FOUND)
             }
 
@@ -313,7 +313,7 @@ class AsyncEconomyVaultUnlockedAPI(
                     MultiEconomyResponse(amount, withdrawRes.type, SUCCESS_TRANSFER)
                 } else {
                     try {
-                        liteEco.api.account().deposit(from, currency, amount)
+                        liteEco.api.deposit(from, currency, amount)
                     } catch (e: Exception) {
                         if (e is CancellationException) {
                             ensureActive()

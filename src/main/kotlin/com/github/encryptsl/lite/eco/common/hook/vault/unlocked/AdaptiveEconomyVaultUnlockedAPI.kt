@@ -82,7 +82,7 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
 
     override fun getAccountName(uuid: UUID): Optional<String> {
         return runBlocking {
-            val user = liteEco.api.account().getUserByUUID(uuid, liteEco.currencyImpl.defaultCurrency())
+            val user = liteEco.api.getUserByUUID(uuid, liteEco.currencyImpl.defaultCurrency())
             Optional.ofNullable(user?.userName)
         }
     }
@@ -99,8 +99,8 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
 
     override fun accountSupportsCurrency(plugin: String, accountID: UUID, currency: String): Boolean {
         return try {
-            runBlocking {
-                liteEco.api.account().getUserByUUID(accountID, currency) != null
+            runBlocking(Dispatchers.IO) {
+                liteEco.api.getUserByUUID(accountID, currency) != null
             }
         } catch (_: Exception) {
             false
@@ -112,7 +112,7 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
     }
 
     override fun balance(pluginName: String, accountID: UUID): BigDecimal {
-        return runBlocking { liteEco.api.account().getBalance(accountID, liteEco.currencyImpl.defaultCurrency()) }
+        return runBlocking(Dispatchers.IO) { liteEco.api.getBalance(accountID, liteEco.currencyImpl.defaultCurrency()) }
     }
 
     override fun balance(pluginName: String, accountID: UUID, world: String): BigDecimal {
@@ -120,11 +120,11 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
     }
 
     override fun balance(pluginName: String, accountID: UUID, world: String, currency: String): BigDecimal {
-        return runBlocking { liteEco.api.account().getBalance(accountID, currency) }
+        return runBlocking(Dispatchers.IO) { liteEco.api.getBalance(accountID, currency) }
     }
 
     override fun has(pluginName: String, accountID: UUID, amount: BigDecimal): Boolean {
-        return liteEco.api.account().has(accountID, liteEco.currencyImpl.defaultCurrency(), amount)
+        return runBlocking(Dispatchers.IO) { liteEco.api.has(accountID, liteEco.currencyImpl.defaultCurrency(), amount) }
     }
 
     override fun has(pluginName: String, accountID: UUID, worldName: String, amount: BigDecimal): Boolean {
@@ -138,7 +138,7 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
         currency: String,
         amount: BigDecimal
     ): Boolean {
-        return liteEco.api.account().has(accountID, currency, amount)
+        return runBlocking { liteEco.api.has(accountID, currency, amount) }
     }
 
     override fun withdraw(pluginName: String, accountID: UUID, amount: BigDecimal): EconomyResponse {
@@ -153,28 +153,27 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
         liteEco.debugger.debug(AdaptiveEconomyVaultUnlockedAPI::class.java, "$pluginName try withdraw from $accountID amount $amount ($currency)")
 
         if (amount.isApproachingZero()) {
-            val currentBalance = runBlocking(Dispatchers.IO) { liteEco.api.account().getBalance(accountID, currency) }
+            val currentBalance = runBlocking(Dispatchers.IO) { liteEco.api.getBalance(accountID, currency) }
             return EconomyResponse(BigDecimal.ZERO, currentBalance, EconomyResponse.ResponseType.FAILURE, AMOUNT_APPROACHING_ZERO)
         }
 
         return runBlocking(Dispatchers.IO) {
             try {
-                val accountService = liteEco.api.account()
 
-                if (accountService.has(accountID, currency, amount)) {
+                if (liteEco.api.has(accountID, currency, amount)) {
                     val username = Bukkit.getOfflinePlayer(accountID).name ?: "Unknown"
-                    val balanceBefore = accountService.getBalance(accountID, currency)
+                    val balanceBefore = liteEco.api.getBalance(accountID, currency)
 
-                    accountService.withdraw(accountID, currency, amount)
+                    liteEco.api.withdraw(accountID, currency, amount)
 
-                    val balanceAfter = accountService.getBalance(accountID, currency)
+                    val balanceAfter = liteEco.api.getBalance(accountID, currency)
 
                     liteEco.loggerModel.logging(TransactionContextEntity(TypeLogger.WITHDRAW, pluginName, username, currency, balanceBefore, balanceAfter))
 
                     liteEco.debugger.debug(AdaptiveEconomyVaultUnlockedAPI::class.java, "$pluginName successfully withdraw $accountID. New balance: $balanceAfter")
                     EconomyResponse(amount, balanceAfter, EconomyResponse.ResponseType.SUCCESS, SUCCESS_WITHDRAW)
                 } else {
-                    val currentBalance = accountService.getBalance(accountID, currency)
+                    val currentBalance = liteEco.api.getBalance(accountID, currency)
                     EconomyResponse(amount, currentBalance, EconomyResponse.ResponseType.FAILURE, FAIL_WITHDRAW)
                 }
             } catch (e: Exception) {
@@ -183,7 +182,7 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
                 }
                 liteEco.logger.error("VaultUnlocked withdraw error: ${e.message}")
                 val currentBalance = try {
-                    liteEco.api.account().getBalance(accountID, currency)
+                    liteEco.api.getBalance(accountID, currency)
                 } catch (_: Exception) {
                     ensureActive()
                     BigDecimal.ZERO
@@ -205,25 +204,24 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
         liteEco.debugger.debug(AdaptiveEconomyVaultUnlockedAPI::class.java, "$pluginName try deposit to $accountID amount $amount ($currency)")
 
         if (amount.isApproachingZero()) {
-            val currentBalance = runBlocking(Dispatchers.IO) { liteEco.api.account().getBalance(accountID, currency) }
+            val currentBalance = runBlocking(Dispatchers.IO) { liteEco.api.getBalance(accountID, currency) }
             return EconomyResponse(BigDecimal.ZERO, currentBalance, EconomyResponse.ResponseType.FAILURE, AMOUNT_APPROACHING_ZERO)
         }
 
         return runBlocking(Dispatchers.IO) {
             try {
-                val accountService = liteEco.api.account()
 
-                if (accountService.hasAccount(accountID, currency)) {
+                if (liteEco.api.accountRepository.getExistPlayerAccount(accountID, currency)) {
                     val username = Bukkit.getOfflinePlayer(accountID).name ?: "Unknown"
-                    val balanceBefore = accountService.getBalance(accountID, currency)
+                    val balanceBefore = liteEco.api.getBalance(accountID, currency)
 
                     if (liteEco.currencyImpl.getCheckBalanceLimit(balanceBefore, currency, amount)) {
                         return@runBlocking EconomyResponse(amount, balanceBefore, EconomyResponse.ResponseType.FAILURE, FAIL_REACHED_BALANCE_LIMIT)
                     }
 
-                    accountService.deposit(accountID, currency, amount)
+                    liteEco.api.deposit(accountID, currency, amount)
 
-                    val balanceAfter = accountService.getBalance(accountID, currency)
+                    val balanceAfter = liteEco.api.getBalance(accountID, currency)
 
                     liteEco.loggerModel.logging(TransactionContextEntity(TypeLogger.DEPOSIT, pluginName, username, currency, balanceBefore, balanceAfter))
 
@@ -237,7 +235,7 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
                     ensureActive()
                 }
                 liteEco.logger.error("VaultUnlocked deposit error: ${e.message}")
-                val currentBalance = try { liteEco.api.account().getBalance(accountID, currency) } catch (_: Exception) { ensureActive()
+                val currentBalance = try { liteEco.api.getBalance(accountID, currency) } catch (_: Exception) { ensureActive()
                     BigDecimal.ZERO
                 }
                 EconomyResponse(BigDecimal.ZERO, currentBalance, EconomyResponse.ResponseType.FAILURE, FAIL_DEPOSIT)
@@ -260,13 +258,13 @@ class AdaptiveEconomyVaultUnlockedAPI(private val liteEco: LiteEco) : UnusedVaul
             try {
                 if (hasAccount(accountID)) {
                     val username = Bukkit.getOfflinePlayer(accountID).name ?: "Unknown"
-                    val balanceBefore = liteEco.api.account().getBalance(accountID, currency)
+                    val balanceBefore = liteEco.api.getBalance(accountID, currency)
 
                     if (liteEco.currencyImpl.getCheckBalanceLimit(amount, currency)) {
                         return@runBlocking EconomyResponse(amount, balanceBefore, EconomyResponse.ResponseType.FAILURE, FAIL_REACHED_BALANCE_LIMIT)
                     }
 
-                    liteEco.api.account().set(accountID, currency, amount)
+                    liteEco.api.set(accountID, currency, amount)
 
                     liteEco.loggerModel.logging(TransactionContextEntity(TypeLogger.SET, pluginName, username, currency, balanceBefore, amount))
 

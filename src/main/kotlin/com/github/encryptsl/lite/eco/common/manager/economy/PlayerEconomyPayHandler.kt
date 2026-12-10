@@ -23,9 +23,8 @@ class PlayerEconomyPayHandler(
     ) {
         liteEco.pluginScope.launch(Dispatchers.IO) {
             val targetName = target.name ?: "Unknown"
-            val account = liteEco.api.account()
 
-            val user = account.getUserByUUID(target.uniqueId, currency)
+            val user = liteEco.api.getUserByUUID(target.uniqueId, currency)
             if (user == null) {
                 liteEco.schedulerHelper.sendMessageSync(
                     sender,
@@ -34,11 +33,11 @@ class PlayerEconomyPayHandler(
                 return@launch
             }
 
-            val isTransferred = account.transfer(sender.uniqueId, target.uniqueId, currency, money)
+            val isTransferred = liteEco.api.transfer(sender.uniqueId, target.uniqueId, currency, money)
 
             if (!isTransferred) {
-                val senderBalance = account.getBalance(sender.uniqueId, currency)
-                val targetBalance = account.getBalance(target.uniqueId, currency)
+                val senderBalance = liteEco.api.getBalance(sender.uniqueId, currency)
+                val targetBalance = liteEco.api.getBalance(target.uniqueId, currency)
 
                 val errorMessage = when {
                     senderBalance < money ->
@@ -55,7 +54,7 @@ class PlayerEconomyPayHandler(
                 return@launch
             }
 
-            val updatedTargetBalance = account.getBalance(target.uniqueId, currency)
+            val updatedTargetBalance = liteEco.api.getBalance(target.uniqueId, currency)
             val previousTargetBalance = updatedTargetBalance.minus(money)
 
             liteEco.increaseTransactions(1)

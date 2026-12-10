@@ -75,7 +75,7 @@ class MoneyBalanceCmd(
         }
 
         liteEco.pluginScope.launch {
-            val user = liteEco.api.account().getUserByUUID(targetUuid, currency)
+            val user = liteEco.api.getUserByUUID(targetUuid, currency)
 
             if (user != null) {
                 val isSelf = (sender as? Player)?.uniqueId == targetUuid

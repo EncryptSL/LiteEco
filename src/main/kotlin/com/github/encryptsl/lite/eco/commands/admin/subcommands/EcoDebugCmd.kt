@@ -42,37 +42,6 @@ class EcoDebugCmd(
         )
 
         commandManager.command(
-            debugSubCommand.literal("test-janitor")
-                .commandDescription(CommandDescription.commandDescription("Run automated persistence test (failMode + deposit)."))
-                .required("target", PlayerParser.playerParser())
-                .permission("lite.eco.admin.debug.testjanitor")
-                .handler { context ->
-                    val target: Player = context.get("target")
-                    helper.executeJanitorTest(target)
-                }
-        )
-
-        commandManager.command(
-            debugSubCommand.literal("janitor")
-                .commandDescription(CommandDescription.commandDescription("Force immediate synchronization of all offline players in cache."))
-                .permission("lite.eco.admin.debug.janitor")
-                .handler { context ->
-                    helper.forceJanitorSync(context.sender().source())
-                }
-        )
-
-        commandManager.command(
-            debugSubCommand.literal("inspect")
-                .commandDescription(CommandDescription.commandDescription("View detailed cache content for a player."))
-                .required("target", OfflinePlayerParser.offlinePlayerParser())
-                .permission("lite.eco.admin.debug.inspect")
-                .handler { context ->
-                    val target: OfflinePlayer = context.get("target")
-                    helper.inspectCache(context.sender().source(), target.uniqueId)
-                }
-        )
-
-        commandManager.command(
             debugSubCommand.literal("stress")
                 .commandDescription(CommandDescription.commandDescription("Run simultaneous stress test of transaction atomicity."))
                 .required("target", PlayerParser.playerParser())

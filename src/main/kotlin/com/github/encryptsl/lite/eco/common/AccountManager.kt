@@ -14,16 +14,9 @@ class AccountManager(private val liteEco: LiteEco) {
             currencies.map { currency ->
                 async {
                     val startBalance = liteEco.currencyImpl.getCurrencyStartBalance(currency)
-                    liteEco.api.createOrUpdateAndCache(uuid, username, currency, startBalance, liteEco.baseConfig.plugin.cache)
+                    liteEco.api.createOrUpdateAccount(uuid, username, currency, startBalance)
                 }
             }.awaitAll()
-        }
-    }
-
-    fun syncAccount(uuid: UUID, shouldUnload: Boolean) {
-        liteEco.pluginScope.launch(Dispatchers.IO) {
-            // AccountCache handles lock acquisition, DB write, cache eviction, and lock cleanup internally
-            liteEco.api.account().sync(uuid, shouldUnload)
         }
     }
 }

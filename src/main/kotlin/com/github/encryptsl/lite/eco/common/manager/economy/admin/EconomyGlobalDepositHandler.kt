@@ -43,9 +43,8 @@ class EconomyGlobalDepositHandler(
                 return@launch
             }
 
-            val account = liteEco.api.account()
             for (player in players) {
-                val user = account.getUserByUUID(player.uniqueId, currency) ?: continue
+                val user = liteEco.api.getUserByUUID(player.uniqueId, currency) ?: continue
 
                 // Check individual balance limits (skips players whose balance would exceed limit)
                 if (liteEco.currencyImpl.getCheckBalanceLimit(user.money, currency, money) && !isPlayerBypassing) {
@@ -65,7 +64,7 @@ class EconomyGlobalDepositHandler(
                     )
                 )
 
-                account.deposit(user.uuid, currency, money)
+                liteEco.api.deposit(user.uuid, currency, money)
             }
 
             liteEco.increaseTransactions(players.size)

@@ -2,10 +2,12 @@ package com.github.encryptsl.lite.eco.common.manager.importer
 
 import com.github.encryptsl.lite.eco.LiteEco
 import com.github.encryptsl.lite.eco.api.interfaces.EconomyImporter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import org.bukkit.Bukkit
 import java.math.BigDecimal
 import java.util.*
@@ -34,6 +36,9 @@ abstract class BaseEconomyImporter : EconomyImporter {
                     try {
                         processor(item)
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            ensureActive()
+                        }
                         liteEco.logger.warn("Failed to migrate a record in $importerName: ${e.message}")
                         null
                     }
