@@ -27,6 +27,7 @@ public class LiteEcoLoader implements PluginLoader {
                 .forEach(artifact -> resolver.addDependency(new Dependency(artifact, null)));
 
         resolver.addRepository(new RemoteRepository.Builder("paper", "default", "https://repo.papermc.io/repository/maven-public/").build());
+        resolver.addRepository(new RemoteRepository.Builder("mgDevEverything", "default", "https://ci.traincarts.net/plugin/repository/everything").build());
         pluginClasspath.addLibrary(resolver);
     }
 

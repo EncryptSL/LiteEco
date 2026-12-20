@@ -57,6 +57,7 @@ tasks.register<GeneratePaperLibrariesTask>("generatePaperLibrariesYaml") {
             "org.jetbrains.exposed",
             "io.ktor",
             "org.incendo",
+            "com.bergerkiller",
             "org.flywaydb",
             "com.zaxxer",
             "org.mariadb.jdbc",

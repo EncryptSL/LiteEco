@@ -20,6 +20,7 @@ description = pluginDescription
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://ci.traincarts.net/plugin/repository/everything")
     maven("https://s01.oss.sonatype.org/content/repositories/snapshots/")
     maven("https://central.sonatype.com/repository/maven-snapshots/") {
         name = "sonatype-snapshots"
@@ -75,15 +76,12 @@ dependencies {
     implementation(libs.miniplaceholders)
 
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
-    testImplementation("io.mockk:mockk:1.14.11")
+    testImplementation("io.mockk:mockk:1.14.13")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.0")
     testImplementation(libs.vaultunlocked)
 
     // Test
     testImplementation(libs.junit.jupiter)
-    testImplementation(libs.bundles.exposed)
-    testImplementation(libs.hikaricp)
-    testImplementation(libs.bundles.database.drivers)
     testRuntimeOnly(libs.junit.launcher)
     testImplementation(libs.flyway.core.test)
 }
@@ -134,6 +132,7 @@ tasks {
             exclude(dependency("org.jetbrains.exposed:.*:.*"))
             exclude(dependency("io.ktor:.*:.*"))
             exclude(dependency("org.incendo:.*:.*"))
+            exclude(dependency("com.bergerkiller.incendo:.*:.*"))
             exclude(dependency("com.zaxxer:.*:.*"))
             exclude(dependency("org.flywaydb:.*:.*"))
             exclude(dependency("org.mariadb.jdbc:.*:.*"))

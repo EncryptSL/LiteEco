@@ -20,15 +20,15 @@ class NumberMoneyFormatTest {
 
     @Test
     fun `toValidDecimal should parse plain numbers`() {
-        assertEquals(BigDecimal("1234"), "1234".toValidDecimal())
-        assertEquals(BigDecimal("1234.56"), "1234.56".toValidDecimal())
+        assertEquals("1234".toValidDecimal(), BigDecimal("1234"))
+        assertEquals("1234.56".toValidDecimal(), BigDecimal("1234.56"))
     }
 
     @Test
     fun `toValidDecimal should decompress compact numbers`() {
-        assertEquals(BigDecimal("1000"), "1K".toValidDecimal())
-        assertEquals(BigDecimal("1500000.0"), "1.5M".toValidDecimal())
-        assertEquals(BigDecimal("2000000000"), "2B".toValidDecimal())
+        assertEquals("1K".toValidDecimal(), BigDecimal("1000"))
+        assertEquals("1.5M".toValidDecimal(), BigDecimal("1500000.0"))
+        assertEquals("2B".toValidDecimal(), BigDecimal("2000000000"))
     }
 
     @Test

@@ -1,20 +1,20 @@
 [versions]
 kotlin = "2.4.20"
-exposed = "1.4.0"
+exposed = "1.6.2"
 caffeine = "3.2.4"
-cloud = "2.1.0"
-flyway = "12.8.1"
+cloud = "2.0.2-SNAPSHOT"
+flyway = "13.15.0"
 hikari = "7.1.0"
-vaultunlocked = "2.20"
-ktor = "3.4.3"
+vaultunlocked = "2.21"
+ktor = "3.6.3"
 csv = "1.14.1"
 config-updater = "2.2"
 miniplaceholders = "3.2.0"
 bstats = "3.2.1"
-junit-jupiter = "5.13.1"
-sqlite = "3.53.2.0"
-mariadb = "3.5.10"
-postqres = "42.7.13"
+junit-jupiter = "6.2.0-M1"
+sqlite = "3.55.0.0"
+mariadb = "4.0.0"
+postqres = "42.7.15"
 placeholderapi = "2.12.2"
 configlib = "4.8.1"
 bettereconomy = "4.2"
@@ -55,11 +55,11 @@ config-updater = { module = "com.tchristofferson:ConfigUpdater", version.ref = "
 configlib = { module = "de.exlll:configlib-yaml", version.ref = "configlib" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "csv" }
 
-cloud-core = { module = "org.incendo:cloud-core", version.ref = "cloud" }
-cloud-bukkit = { module = "org.incendo:cloud-bukkit", version = "2.0.1" }
-cloud-paper = { module = "org.incendo:cloud-paper", version = "2.0.0" }
-cloud-extras = { module = "org.incendo:cloud-minecraft-extras", version = "2.0.0" }
-cloud-kotlin = { module = "org.incendo:cloud-kotlin-extensions", version.ref = "cloud" }
+cloud-core = { module = "org.incendo:cloud-core", version = "2.1.0" }
+cloud-bukkit = { module = "com.bergerkiller.incendo:cloud-bukkit", version.ref = "cloud" }
+cloud-paper = { module = "com.bergerkiller.incendo:cloud-paper", version.ref = "cloud" }
+cloud-extras = { module = "com.bergerkiller.incendo:cloud-minecraft-extras", version.ref = "cloud" }
+cloud-kotlin = { module = "org.incendo:cloud-kotlin-extensions", version = "2.1.0" }
 
 bettereconomy = { module = "me.hsgamer:bettereconomy", version.ref = "bettereconomy" }
 cmi = { module = "com.github.Zrips:CMI-API", version.ref = "cmi" }
